@@ -1,0 +1,68 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// One Bible verse. This is the citation unit returned with an answer.
+model Verse {
+  id          BigInt   @id @default(autoincrement())
+  translation String   @db.VarChar(32)
+  bookNumber  Int      @map("book_number") @db.SmallInt
+  bookName    String   @map("book_name") @db.VarChar(32)
+  chapter     Int      @db.SmallInt
+  verse       Int      @db.SmallInt
+  reference   String   @db.VarChar(64)
+  text        String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([translation, bookNumber, chapter, verse], map: "verse_identity_key")
+  @@index([translation, reference], map: "verse_reference_idx")
+  @@map("verse")
+}
+
+/// A contiguous verse window embedded for retrieval.
+/// `embedding` is vector(1024), the default size for Voyage voyage-4-lite.
+model Passage {
+  id             BigInt                       @id @default(autoincrement())
+  translation    String                       @db.VarChar(32)
+  bookNumber     Int                          @map("book_number") @db.SmallInt
+  bookName       String                       @map("book_name") @db.VarChar(32)
+  startChapter   Int                          @map("start_chapter") @db.SmallInt
+  startVerse     Int                          @map("start_verse") @db.SmallInt
+  endChapter     Int                          @map("end_chapter") @db.SmallInt
+  endVerse       Int                          @map("end_verse") @db.SmallInt
+  reference      String                       @db.VarChar(80)
+  content        String
+  tokenCount     Int                          @default(0) @map("token_count")
+  embeddingModel String                       @map("embedding_model") @db.VarChar(64)
+  embedding      Unsupported("vector(1024)")?
+  searchVector   Unsupported("tsvector")?     @map("search_vector")
+  createdAt      DateTime                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([translation, bookNumber, startChapter, startVerse, endChapter, endVerse, embeddingModel], map: "passage_window_key")
+  @@index([translation, embeddingModel], map: "passage_translation_model_idx")
+  @@map("passage")
+}
+
+/// A distinct question asked through the API, counted so the frontend can list FAQs.
+model Question {
+  id                 BigInt   @id @default(autoincrement())
+  question           String
+  normalizedQuestion String   @unique(map: "question_normalized_key") @map("normalized_question")
+  answer             String
+  answered           Boolean
+  askCount           Int      @default(1) @map("ask_count")
+  citations          String[] @default([])
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  lastAskedAt        DateTime @default(now()) @map("last_asked_at") @db.Timestamptz(6)
+
+  @@index([answered, askCount], map: "question_faq_idx")
+  @@map("question")
+}
