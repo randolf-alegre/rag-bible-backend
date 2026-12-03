@@ -1,3 +1,4 @@
+import "./utils/loadEnv.js";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { healthRouter } from "./controllers/health.controller.js";
 import { questionRouter } from "./controllers/question.controller.js";
@@ -39,3 +40,7 @@ export function createApp() {
 
   return app;
 }
+
+const app = createApp();
+
+export default app;
